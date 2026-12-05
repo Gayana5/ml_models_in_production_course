@@ -7,7 +7,12 @@ authors = [
     { name = "Rastvorov Sergei", email = "144595454+krevetka-is-afk@users.noreply.github.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "joblib>=1.6.0",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.9.1",
+    "ucimlrepo>=0.0.7",
+]
 
 [tool.uv]
 package = false
