@@ -19,7 +19,7 @@ repos:
 
       - id: ruff-format
         name: Ruff format
-        entry: uv run --locked ruff format --check --force-exclude
+        entry: uv run --locked ruff format --force-exclude
         language: unsupported
         types: [python]
 
