@@ -2,6 +2,8 @@
 
 Командный проект по курсу «Запуск ML моделей в промышленной среде». Тема № 9 – прогноз нагрузки городской зоны по данным Тетуана. [Описание датасета UCI](https://archive.ics.uci.edu/dataset/849/power%2Bconsumption%2Bof%2Btetouan%2Bcity)
 
+[Постановка задачи и черновик входного контракта](docs/model-inputs.md)
+
 ## Настройка среды разработки
 
 Понадобятся Git и `uv`. Настройка проверена с `uv` 0.13.9. [Инструкция по установке uv для macOS, Linux и Windows](https://docs.astral.sh/uv/getting-started/installation/)
