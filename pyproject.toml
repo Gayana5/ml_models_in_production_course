@@ -1,0 +1,17 @@
+[project]
+name = "ml-models-in-production-course"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Rastvorov Sergei", email = "144595454+krevetka-is-afk@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+tool.uv.package = false
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+]
