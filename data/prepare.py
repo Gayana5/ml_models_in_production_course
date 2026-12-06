@@ -46,6 +46,21 @@ def split_by_time(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Data
     return train, holdout, reserve
 
 
+def build_pairs(part: pd.DataFrame) -> pd.DataFrame:
+    observed_at = part["DateTime"]
+    power = part["Zone 1 Power Consumption"]
+
+    pairs = pd.DataFrame(
+        {
+            "observed_at": observed_at,
+            "zone_1_power": power,
+            "target_at": observed_at.shift(-1),  # -1 moves up, so we'll have next value
+            "target_zone_1_power": power.shift(-1),
+        }
+    )
+    return pairs.iloc[:-1]  # -1 excludes line from next period
+
+
 def main() -> None:
     # data (as pandas dataframes)
     df = pd.read_csv(get_data())
@@ -68,11 +83,17 @@ def main() -> None:
         raise ValueError(f"Unexpected source date range: {date_range}")
 
     train, holdout, reserve = split_by_time(df)
-    print(f"Строки: train={len(train)}, holdout={len(holdout)}, reserve={len(reserve)}")
+    assert (len(train), len(holdout), len(reserve)) == (31_392, 10_080, 10_944)
 
-    # TODO(10): @krevetka-is-afk Построй пары внутри каждой части. Для строки с наблюдениями
-    # в t сохрани target_at и нагрузку зоны № 1 в t + 10 минут как цель.
-    # Строку без следующего измерения в этой части исключи.
+    train_pairs = build_pairs(train)
+    holdout_pairs = build_pairs(holdout)
+    reserve_pairs = build_pairs(reserve)
+
+    assert (len(train_pairs), len(holdout_pairs), len(reserve_pairs)) == (
+        len(train) - 1,
+        len(holdout) - 1,
+        len(reserve) - 1,
+    )
 
     # TODO(11): @krevetka-is-afk Запиши train.csv, holdout.csv и reserve.csv в data/processed/.
     # Проверь итоговые размеры — 31 391 / 10 079 / 10 943 пар.
