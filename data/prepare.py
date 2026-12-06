@@ -39,10 +39,20 @@ def main() -> None:
     df = pd.read_csv(get_data())
 
     assert df.shape == (52416, 9)
-    print(df.dtypes)  # Типы, которые pandas определил при чтении
 
-    # TODO(08): @krevetka-is-afk Разбери DateTime и отсортируй таблицу по времени.
-    # Проверь уникальность отметок и шаг ровно 10 минут.
+    df["DateTime"] = pd.to_datetime(df["DateTime"], format="%m/%d/%Y %H:%M")
+    df = df.sort_values("DateTime").reset_index(drop=True)
+
+    if not df["DateTime"].is_unique:
+        raise ValueError("In DateTime non uniq timestamps")
+
+    intervals = df["DateTime"].diff().iloc[1:]
+    if not intervals.eq(pd.Timedelta(minutes=10)).all():
+        raise ValueError("There must be 10 minutes intervals in sequence")
+
+    assert df["DateTime"].iloc[0], (
+        df["DateTime"].iloc[-1] == "2017-01-01 00:00:00 2017-12-30 23:50:00"
+    )
 
     # TODO(09): @krevetka-is-afk Раздели исходные строки по времени на train, holdout и reserve.
     # Ожидаемые размеры — 31 449 / 10 483 / 10 484 строк.
