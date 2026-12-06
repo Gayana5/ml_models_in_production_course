@@ -1,43 +1,45 @@
 """Подготовка данных Тетуана. Запуск из корня: python -m data.prepare."""
 
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.request import urlopen
+
+import pandas as pd
+
+DATA_URL = "https://archive.ics.uci.edu/static/public/849/data.csv"
+RAW_CSV = Path(__file__).resolve().parent / "raw" / "tetouan.csv"
+EXPECTED_SHA256 = "ca8b2f30cf07dd872cb7f2aa45dac110ee38dbe5fc5910a6ff4bcc530dae3a40"
+
 
 def get_data():
-    from ucimlrepo import fetch_ucirepo
+    exists = RAW_CSV.is_file()
+    raw = None
+    if exists:
+        raw = RAW_CSV.read_bytes()
+    else:
+        with urlopen(DATA_URL, timeout=30) as response:
+            raw = response.read()
 
-    # fetch dataset
-    power_consumption_of_tetouan_city = fetch_ucirepo(id=849)
+    if sha256(raw).hexdigest() != EXPECTED_SHA256:
+        raise ValueError(f"sha256 does not match: {RAW_CSV}")
 
-    # metadata
-    print(power_consumption_of_tetouan_city.metadata)
+    if not exists:
+        RAW_CSV.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=RAW_CSV.parent) as temp_dir:
+            temp_csv = Path(temp_dir) / RAW_CSV.name
+            temp_csv.write_bytes(raw)
+            temp_csv.replace(RAW_CSV)
 
-    # variable information
-    print(power_consumption_of_tetouan_city.variables)
-
-    return power_consumption_of_tetouan_city
+    return RAW_CSV
 
 
 def main() -> None:
-    # Постановка, доступность полей и пример запроса описаны в docs/model-inputs.md.
-
     # data (as pandas dataframes)
-    df = get_data()
-    X = df.data.features
-    y = df.data.targets
+    df = pd.read_csv(get_data())
 
-    print(X.head())
-    print(y.head())
-
-    # TODO(04): @krevetka-is-afk Добавь data/raw/, data/processed/ и artifacts/ в .gitignore.
-
-    # TODO(05): @krevetka-is-afk Сохрани CSV с https://archive.ics.uci.edu/static/public/849/data.csv
-    # в data/raw/tetouan.csv. Текущий вызов ucimlrepo можно использовать для разведки.
-
-    # TODO(06): @krevetka-is-afk Сверь SHA-256 скачанного файла до разбора таблицы.
-    # Ожидается ca8b2f30cf07dd872cb7f2aa45dac110ee38dbe5fc5910a6ff4bcc530dae3a40.
-    # При несовпадении останови подготовку выборок.
-
-    # TODO(07): @krevetka-is-afk Прочитай проверенный CSV через pandas. В исходной таблице
-    # ожидаются 52 416 строк и все девять столбцов.
+    print(df.shape)  # Ожидаем (52416, 9)
+    print(df.dtypes)  # Типы, которые pandas определил при чтении
 
     # TODO(08): @krevetka-is-afk Разбери DateTime и отсортируй таблицу по времени.
     # Проверь уникальность отметок и шаг ровно 10 минут.
