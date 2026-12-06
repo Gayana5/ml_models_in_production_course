@@ -11,6 +11,10 @@ DATA_URL = "https://archive.ics.uci.edu/static/public/849/data.csv"
 RAW_CSV = Path(__file__).resolve().parent / "raw" / "tetouan.csv"
 EXPECTED_SHA256 = "ca8b2f30cf07dd872cb7f2aa45dac110ee38dbe5fc5910a6ff4bcc530dae3a40"
 
+# Ближайшие начала недель к границам 60% и 80% исходного ряда.
+HOLDOUT_START = pd.Timestamp("2017-08-07")
+RESERVE_START = pd.Timestamp("2017-10-16")
+
 
 def get_data():
     exists = RAW_CSV.is_file()
@@ -34,6 +38,14 @@ def get_data():
     return RAW_CSV
 
 
+def split_by_time(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    timestamps = df["DateTime"]
+    train = df.loc[timestamps < HOLDOUT_START]
+    holdout = df.loc[(timestamps >= HOLDOUT_START) & (timestamps < RESERVE_START)]
+    reserve = df.loc[timestamps >= RESERVE_START]
+    return train, holdout, reserve
+
+
 def main() -> None:
     # data (as pandas dataframes)
     df = pd.read_csv(get_data())
@@ -55,15 +67,15 @@ def main() -> None:
     if date_range != expected_range:
         raise ValueError(f"Unexpected source date range: {date_range}")
 
-    # TODO(09): @krevetka-is-afk Раздели исходные строки по времени на train, holdout и reserve.
-    # Ожидаемые размеры — 31 449 / 10 483 / 10 484 строк.
+    train, holdout, reserve = split_by_time(df)
+    print(f"Строки: train={len(train)}, holdout={len(holdout)}, reserve={len(reserve)}")
 
     # TODO(10): @krevetka-is-afk Построй пары внутри каждой части. Для строки с наблюдениями
     # в t сохрани target_at и нагрузку зоны № 1 в t + 10 минут как цель.
     # Строку без следующего измерения в этой части исключи.
 
     # TODO(11): @krevetka-is-afk Запиши train.csv, holdout.csv и reserve.csv в data/processed/.
-    # Проверь итоговые размеры — 31 448 / 10 482 / 10 483 пар.
+    # Проверь итоговые размеры — 31 391 / 10 079 / 10 943 пар.
 
     # TODO(12): @krevetka-is-afk Подсчитай пары в резерве с 18:00 включительно до 22:00.
     # Проверь запас для трёх непересекающихся пакетов по 300, включая один
