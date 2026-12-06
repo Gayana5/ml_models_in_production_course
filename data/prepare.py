@@ -109,9 +109,20 @@ def main() -> None:
             date_format="%Y-%m-%dT%H:%M:%S",
         )
 
-    # TODO(12): @krevetka-is-afk Подсчитай пары в резерве с 18:00 включительно до 22:00.
-    # Проверь запас для трёх непересекающихся пакетов по 300, включая один
-    # со сдвигом доли вечерних запросов примерно в 1,5 раза.
+    hours = reserve_pairs["observed_at"].dt.hour
+    evening_count = int(((hours >= 18) & (hours < 22)).sum())
+    other_count = len(reserve_pairs) - evening_count
+    evening_share = evening_count / len(reserve_pairs)
+
+    batch_size = 300
+    normal_evening = round(batch_size * evening_share)
+    shifted_evening = round(batch_size * evening_share * 1.5)
+
+    needed_evening = 2 * normal_evening + shifted_evening
+    needed_other = 3 * batch_size - needed_evening
+
+    if evening_count < needed_evening or other_count < needed_other:
+        raise ValueError("Not enough pairs is reserve")
 
     # TODO(13): @krevetka-is-afk Сохрани data/processed/manifest.json с источником, авторами,
     # DOI 10.24432/C5B034, лицензией CC BY 4.0, SHA-256 CSV, версией данных,
