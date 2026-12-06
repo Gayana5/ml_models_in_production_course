@@ -95,8 +95,19 @@ def main() -> None:
         len(reserve) - 1,
     )
 
-    # TODO(11): @krevetka-is-afk Запиши train.csv, holdout.csv и reserve.csv в data/processed/.
-    # Проверь итоговые размеры — 31 391 / 10 079 / 10 943 пар.
+    processed_dir = Path(__file__).resolve().parent / "processed"
+    processed_dir.mkdir(parents=True, exist_ok=True)
+
+    for name, pairs in (
+        ("train", train_pairs),
+        ("holdout", holdout_pairs),
+        ("reserve", reserve_pairs),
+    ):
+        pairs.to_csv(
+            processed_dir / f"{name}.csv",
+            index=False,
+            date_format="%Y-%m-%dT%H:%M:%S",
+        )
 
     # TODO(12): @krevetka-is-afk Подсчитай пары в резерве с 18:00 включительно до 22:00.
     # Проверь запас для трёх непересекающихся пакетов по 300, включая один
