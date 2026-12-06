@@ -1,5 +1,6 @@
 """Подготовка данных Тетуана. Запуск из корня: python -m data.prepare."""
 
+import json
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -98,16 +99,24 @@ def main() -> None:
     processed_dir = Path(__file__).resolve().parent / "processed"
     processed_dir.mkdir(parents=True, exist_ok=True)
 
-    for name, pairs in (
-        ("train", train_pairs),
-        ("holdout", holdout_pairs),
-        ("reserve", reserve_pairs),
+    splits = {}
+    for name, part, pairs in (
+        ("train", train, train_pairs),
+        ("holdout", holdout, holdout_pairs),
+        ("reserve", reserve, reserve_pairs),
     ):
         pairs.to_csv(
             processed_dir / f"{name}.csv",
             index=False,
             date_format="%Y-%m-%dT%H:%M:%S",
         )
+        splits[name] = {
+            "file": f"{name}.csv",
+            "first_source_at": part["DateTime"].iloc[0].isoformat(),
+            "last_source_at": part["DateTime"].iloc[-1].isoformat(),
+            "source_rows": len(part),
+            "pairs": len(pairs),
+        }
 
     hours = reserve_pairs["observed_at"].dt.hour
     evening_count = int(((hours >= 18) & (hours < 22)).sum())
@@ -124,11 +133,33 @@ def main() -> None:
     if evening_count < needed_evening or other_count < needed_other:
         raise ValueError("Not enough pairs is reserve")
 
-    # TODO(13): @krevetka-is-afk Сохрани data/processed/manifest.json с источником, авторами,
-    # DOI 10.24432/C5B034, лицензией CC BY 4.0, SHA-256 CSV, версией данных,
-    # границами частей, размерами выборок и подсчётом по резерву.
+    manifest = {
+        "data_version": "d1",
+        "dataset": "Power Consumption of Tetouan City",
+        "authors": ["Abdulwahed Salam", "Abdelaaziz El Hibaoui"],
+        "doi": "10.24432/C5B034",
+        "license": "CC BY 4.0",
+        "source_url": DATA_URL,
+        "source_sha256": EXPECTED_SHA256,
+        "horizon_minutes": 10,
+        "splits": splits,
+        "reserve_segment": {
+            "field": "observed_at",
+            "start_inclusive": "18:00",
+            "end_exclusive": "22:00",
+            "evening_pairs": evening_count,
+            "other_pairs": other_count,
+            "evening_share": evening_share,
+            "batch_size": batch_size,
+            "evening_per_batch": [normal_evening, normal_evening, shifted_evening],
+        },
+    }
 
-    raise NotImplementedError("Выполни TODO в data/prepare.py")
+    manifest_path = processed_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":
