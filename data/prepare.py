@@ -38,7 +38,7 @@ def main() -> None:
     # data (as pandas dataframes)
     df = pd.read_csv(get_data())
 
-    print(df.shape)  # Ожидаем (52416, 9)
+    assert df.shape == (52416, 9)
     print(df.dtypes)  # Типы, которые pandas определил при чтении
 
     # TODO(08): @krevetka-is-afk Разбери DateTime и отсортируй таблицу по времени.
