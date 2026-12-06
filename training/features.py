@@ -1,8 +1,15 @@
 """Преобразования входов модели, используемые при обучении и прогнозировании."""
 
-# TODO(14): @krevetka-is-afk Реализуй преобразование observed_at во время суток и день недели.
-# Передай текущую нагрузку зоны № 1 в модель как числовой признак.
-# Пользовательский преобразователь размести в этом импортируемом модуле.
+import pandas as pd
 
-# TODO(15): @krevetka-is-afk Проверь результат преобразования на переходе через полночь
-# и со сменой дня недели с воскресенья на понедельник.
+
+def build_features(inputs: pd.DataFrame) -> pd.DataFrame:
+    observed_at = pd.to_datetime(inputs["observed_at"], format="%Y-%m-%dT%H:%M:%S")
+
+    return pd.DataFrame(
+        {
+            "minute_of_day": observed_at.dt.hour * 60 + observed_at.dt.minute,
+            "day_of_week": observed_at.dt.day_of_week,
+            "zone_1_power": pd.to_numeric(inputs["zone_1_power"]),
+        }
+    )
