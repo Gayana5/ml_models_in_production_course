@@ -50,9 +50,10 @@ def main() -> None:
     if not intervals.eq(pd.Timedelta(minutes=10)).all():
         raise ValueError("There must be 10 minutes intervals in sequence")
 
-    assert df["DateTime"].iloc[0], (
-        df["DateTime"].iloc[-1] == "2017-01-01 00:00:00 2017-12-30 23:50:00"
-    )
+    date_range = (df["DateTime"].iloc[0], df["DateTime"].iloc[-1])
+    expected_range = (pd.Timestamp("2017-01-01"), pd.Timestamp("2017-12-30 23:50"))
+    if date_range != expected_range:
+        raise ValueError(f"Unexpected source date range: {date_range}")
 
     # TODO(09): @krevetka-is-afk Раздели исходные строки по времени на train, holdout и reserve.
     # Ожидаемые размеры — 31 449 / 10 483 / 10 484 строк.
