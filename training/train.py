@@ -154,8 +154,6 @@ def main() -> None:
         flush=True,
     )
 
-    raise NotImplementedError("Выполни TODO в training/train.py")
-
 
 if __name__ == "__main__":
     main()
