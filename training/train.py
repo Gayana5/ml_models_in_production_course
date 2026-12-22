@@ -154,9 +154,6 @@ def main() -> None:
         flush=True,
     )
 
-    # TODO(26): @krevetka-is-afk Запиши команды подготовки данных и обучения для коллег.
-    # Укажи, как проверить эквивалентность повторного обучения.
-
     raise NotImplementedError("Выполни TODO в training/train.py")
 
 
