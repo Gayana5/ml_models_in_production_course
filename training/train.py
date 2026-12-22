@@ -1,9 +1,28 @@
 """Обучение модели v1. Запуск из корня: python -m training.train."""
 
+import json
+from pathlib import Path
+
+import pandas as pd
+
+PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
+
 
 def main() -> None:
-    # TODO(16): @krevetka-is-afk Загрузи манифест и train.csv. Выдели цель отдельно от входных полей.
-    # Данные holdout и reserve остаются за пределами скрипта обучения.
+    manifest = json.loads((PROCESSED_DIR / "manifest.json").read_text(encoding="utf-8"))
+    train = pd.read_csv(PROCESSED_DIR / "train.csv")
+    expected_pairs = manifest["splits"]["train"]["pairs"]
+    if len(train) != expected_pairs:
+        raise ValueError(
+            f"В train.csv {len(train)} пар, а в манифесте указано {expected_pairs}"
+        )
+
+    inputs = train[["observed_at", "zone_1_power"]]
+    target = train["target_zone_1_power"]
+    print(
+        f"Данные {manifest['data_version']}: входы {inputs.shape}, цель {target.shape}",
+        flush=True,
+    )
 
     # TODO(17): @krevetka-is-afk Выдели последний по времени отрезок train.csv для валидации.
     # Убери из раннего отрезка пару, если её target_at попадает в поздний.
@@ -35,7 +54,7 @@ def main() -> None:
     # TODO(26): @krevetka-is-afk Запиши команды подготовки данных и обучения для коллег.
     # Укажи, как проверить эквивалентность повторного обучения.
 
-    raise NotImplementedError("Выполни TODO в training/train.py")
+    raise NotImplementedError("TODO(17): выделить отрезок для внутренней валидации")
 
 
 if __name__ == "__main__":
