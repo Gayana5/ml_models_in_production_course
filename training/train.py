@@ -2,7 +2,9 @@
 
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import joblib
 import pandas as pd
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
@@ -11,7 +13,9 @@ from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 from training.features import build_features
 
-PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+MODEL_PATH = PROJECT_ROOT / "artifacts" / "model.joblib"
 # Последние шесть полных недель обучающего периода d1.
 VALIDATION_START = pd.Timestamp("2017-06-26")
 
@@ -78,7 +82,12 @@ def main() -> None:
     model.fit(inputs, target)
     print(f"Финальная модель обучена на {len(inputs)} парах из train.csv.", flush=True)
 
-    # TODO(23): @krevetka-is-afk Сохрани обученный Pipeline в artifacts/model.joblib.
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=MODEL_PATH.parent) as temp_dir:
+        temp_model = Path(temp_dir) / MODEL_PATH.name
+        joblib.dump(model, temp_model)
+        temp_model.replace(MODEL_PATH)
+    print(f"Модель сохранена в {MODEL_PATH.relative_to(PROJECT_ROOT)}.", flush=True)
 
     # TODO(24): @krevetka-is-afk Сохрани artifacts/build-info.json с model_version, code_version,
     # data_version, SHA-256 модели и uv.lock, версиями Python и библиотек,
