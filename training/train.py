@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from sklearn.metrics import mean_absolute_error
 
 PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 # Последние шесть полных недель обучающего периода d1.
@@ -50,8 +51,10 @@ def main() -> None:
         flush=True,
     )
 
-    # TODO(18): @krevetka-is-afk Посчитай MAE наивного прогноза на позднем отрезке train.csv.
-    # Наивный прогноз — последнее измерение нагрузки зоны № 1.
+    validation_target = validation["target_zone_1_power"]
+    baseline_predictions = validation["zone_1_power"]
+    baseline_mae = mean_absolute_error(validation_target, baseline_predictions)
+    print(f"MAE наивного прогноза на валидации: {baseline_mae:.4f}", flush=True)
 
     # TODO(19): @krevetka-is-afk Собери Pipeline с Ridge, явным alpha и преобразованием из
     # training.features. Обучи его на раннем отрезке и посчитай MAE на позднем.
@@ -77,7 +80,7 @@ def main() -> None:
     # TODO(26): @krevetka-is-afk Запиши команды подготовки данных и обучения для коллег.
     # Укажи, как проверить эквивалентность повторного обучения.
 
-    raise NotImplementedError("TODO(17): выделить отрезок для внутренней валидации")
+    raise NotImplementedError("Выполни TODO в training/train.py")
 
 
 if __name__ == "__main__":
