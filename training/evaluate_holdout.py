@@ -109,7 +109,7 @@ def evaluate_holdout(holdout: pd.DataFrame, model: Pipeline) -> Status:
     return max(statuses)
 
 
-def main() -> int:
+def main() -> Status:
     try:
         manifest = json.loads(
             (PROCESSED_DIR / "manifest.json").read_text(encoding="utf-8")
