@@ -3,22 +3,22 @@
 import json
 import sys
 from enum import IntEnum
-from hashlib import sha256
-from io import BytesIO
 
-import joblib
 import pandas as pd
 from sklearn.metrics import mean_absolute_error
 from sklearn.pipeline import Pipeline
 
 from data.prepare import HOLDOUT_START, RESERVE_START
+from training.acceptance_model import (
+    DATA_VERSION,
+    MODEL_SHA256,
+    MODEL_VERSION,
+    load_candidate,
+)
 from training.baseline import predict_last_observation
-from training.train import BUILD_INFO_PATH, MODEL_PATH, PROCESSED_DIR
+from training.train import PROCESSED_DIR
 
 # Условия из docs/z03-acceptance.md.
-DATA_VERSION = "d1"
-MODEL_VERSION = "v1"
-MODEL_SHA256 = "f180a1557a65687a0ea06db21939ced183240f54bc36d4a55b62e3e685927650"
 HOLDOUT_PAIRS = 10_079
 MAX_MAE_RATIO = 0.99
 MIN_SLICE_PAIRS = 576
@@ -36,25 +36,6 @@ STATUS_LABELS = {
     Status.FAILED: "не выполнено",
     Status.UNCONFIRMED: "не подтверждено",
 }
-
-
-def load_candidate(build_model_sha256: str) -> Pipeline:
-    model_bytes = MODEL_PATH.read_bytes()
-    actual_sha256 = sha256(model_bytes).hexdigest()
-    if actual_sha256 != build_model_sha256:
-        raise ValueError(
-            f"SHA-256 модели не совпадает с build-info.json: "
-            f"ожидалось {build_model_sha256}, получено {actual_sha256}"
-        )
-    if actual_sha256 != MODEL_SHA256:
-        raise ValueError(
-            f"SHA-256 модели не совпадает с критериями Z03: "
-            f"ожидалось {MODEL_SHA256}, получено {actual_sha256}"
-        )
-    model = joblib.load(BytesIO(model_bytes))
-    if not isinstance(model, Pipeline):
-        raise TypeError("В model.joblib должен быть сохранён Pipeline")
-    return model
 
 
 def report_mae(
@@ -133,23 +114,17 @@ def main() -> int:
         manifest = json.loads(
             (PROCESSED_DIR / "manifest.json").read_text(encoding="utf-8")
         )
-        build_info = json.loads(BUILD_INFO_PATH.read_text(encoding="utf-8"))
-        if (
-            manifest["data_version"] != DATA_VERSION
-            or build_info["data_version"] != DATA_VERSION
-        ):
+        if manifest["data_version"] != DATA_VERSION:
             raise ValueError(
-                f"Манифест и модель должны относиться к версии данных {DATA_VERSION}"
+                f"Манифест должен относиться к версии данных {DATA_VERSION}"
             )
-        if build_info["model_version"] != MODEL_VERSION:
-            raise ValueError(f"Для приёмки требуется версия модели {MODEL_VERSION}")
 
         expected_pairs = manifest["splits"]["holdout"]["pairs"]
         if expected_pairs != HOLDOUT_PAIRS:
             raise ValueError(
                 f"В манифесте указано {expected_pairs} пар, в критериях Z03 — {HOLDOUT_PAIRS}"
             )
-        model = load_candidate(build_info["model_sha256"])
+        model = load_candidate()
         holdout = pd.read_csv(PROCESSED_DIR / "holdout.csv")
         if len(holdout) != expected_pairs:
             raise ValueError(
