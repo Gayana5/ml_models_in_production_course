@@ -75,7 +75,8 @@ def main() -> None:
         flush=True,
     )
 
-    # TODO(22): @krevetka-is-afk Обучи выбранный Pipeline на всём train.csv.
+    model.fit(inputs, target)
+    print(f"Финальная модель обучена на {len(inputs)} парах из train.csv.", flush=True)
 
     # TODO(23): @krevetka-is-afk Сохрани обученный Pipeline в artifacts/model.joblib.
 
