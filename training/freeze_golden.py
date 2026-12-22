@@ -2,9 +2,16 @@
 
 import json
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-ARTIFACTS_DIR = Path(__file__).resolve().parents[1] / "artifacts"
+import joblib
+import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
+GOLDEN_DIR = PROJECT_ROOT / "golden"
 
 
 def main() -> None:
@@ -22,8 +29,30 @@ def main() -> None:
         )
     print("SHA-256 модели совпадает со значением в build-info.json.", flush=True)
 
-    # TODO(29): @krevetka-is-afk Посчитай прогнозы из сохранённого Pipeline до HTTP-прогона.
-    # Запиши request_id и prediction в golden/expected.jsonl отдельной командой.
+    model = joblib.load(BytesIO(model_bytes))
+    expected_lines = []
+    with (GOLDEN_DIR / "inputs.jsonl").open(encoding="utf-8") as inputs:
+        for line in inputs:
+            request = json.loads(line)
+            features = pd.DataFrame(
+                {
+                    "observed_at": [request["observed_at"]],
+                    "zone_1_power": [request["zone_1_power"]],
+                }
+            )
+            prediction = float(model.predict(features)[0])
+            expected = {"request_id": request["request_id"], "prediction": prediction}
+            expected_lines.append(json.dumps(expected, allow_nan=False) + "\n")
+
+    expected_path = GOLDEN_DIR / "expected.jsonl"
+    with TemporaryDirectory(dir=GOLDEN_DIR) as temp_dir:
+        temp_expected = Path(temp_dir) / expected_path.name
+        temp_expected.write_text("".join(expected_lines), encoding="utf-8")
+        temp_expected.replace(expected_path)
+    print(
+        f"Количество прогнозов в {expected_path.relative_to(PROJECT_ROOT)} – {len(expected_lines)}.",
+        flush=True,
+    )
 
     # TODO(30): @krevetka-is-afk Передай автору HTTP-теста оба файла, версию и SHA-256 модели.
     # Заранее согласуйте числовой допуск с учётом округления в API.
