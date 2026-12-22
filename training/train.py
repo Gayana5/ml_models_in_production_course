@@ -6,6 +6,23 @@ from pathlib import Path
 import pandas as pd
 
 PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
+# Последние шесть полных недель обучающего периода d1.
+VALIDATION_START = pd.Timestamp("2017-06-26")
+
+
+def split_for_validation(train: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    observed_at = pd.to_datetime(train["observed_at"], format="%Y-%m-%dT%H:%M:%S")
+    target_at = pd.to_datetime(train["target_at"], format="%Y-%m-%dT%H:%M:%S")
+    if observed_at.isna().any() or target_at.isna().any():
+        raise ValueError("В train.csv есть пары без времени наблюдения или цели")
+
+    fit = train.loc[(observed_at < VALIDATION_START) & (target_at < VALIDATION_START)]
+    validation = train.loc[observed_at >= VALIDATION_START]
+    if fit.empty or validation.empty:
+        raise ValueError(
+            f"По границе {VALIDATION_START} одна из частей train.csv пуста"
+        )
+    return fit, validation
 
 
 def main() -> None:
@@ -24,8 +41,14 @@ def main() -> None:
         flush=True,
     )
 
-    # TODO(17): @krevetka-is-afk Выдели последний по времени отрезок train.csv для валидации.
-    # Убери из раннего отрезка пару, если её target_at попадает в поздний.
+    fit, validation = split_for_validation(train)
+    dropped_pairs = len(train) - len(fit) - len(validation)
+    print(
+        f"Начало валидации: {VALIDATION_START:%Y-%m-%d %H:%M}. "
+        f"Пар для обучения: {len(fit)}, для валидации: {len(validation)}, "
+        f"пересекли границу: {dropped_pairs}.",
+        flush=True,
+    )
 
     # TODO(18): @krevetka-is-afk Посчитай MAE наивного прогноза на позднем отрезке train.csv.
     # Наивный прогноз — последнее измерение нагрузки зоны № 1.
