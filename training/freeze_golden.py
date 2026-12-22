@@ -57,8 +57,6 @@ def main() -> None:
     # TODO(30): @krevetka-is-afk Передай автору HTTP-теста оба файла, версию и SHA-256 модели.
     # Заранее согласуйте числовой допуск с учётом округления в API.
 
-    raise NotImplementedError("Выполни TODO в training/freeze_golden.py")
-
 
 if __name__ == "__main__":
     main()
