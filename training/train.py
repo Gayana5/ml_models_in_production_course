@@ -4,7 +4,12 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
+
+from training.features import build_features
 
 PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 # Последние шесть полных недель обучающего периода d1.
@@ -56,8 +61,19 @@ def main() -> None:
     baseline_mae = mean_absolute_error(validation_target, baseline_predictions)
     print(f"MAE наивного прогноза на валидации: {baseline_mae:.4f}", flush=True)
 
-    # TODO(19): @krevetka-is-afk Собери Pipeline с Ridge, явным alpha и преобразованием из
-    # training.features. Обучи его на раннем отрезке и посчитай MAE на позднем.
+    model = make_pipeline(
+        FunctionTransformer(build_features),
+        StandardScaler(),
+        Ridge(alpha=1.0),
+    )
+    model.fit(inputs.loc[fit.index], target.loc[fit.index])
+    ridge_predictions = model.predict(inputs.loc[validation.index])
+    ridge_mae = mean_absolute_error(validation_target, ridge_predictions)
+    print(f"MAE Ridge на валидации: {ridge_mae:.4f}", flush=True)
+    print(
+        f"Разница MAE (Ridge минус наивный прогноз): {ridge_mae - baseline_mae:+.4f}",
+        flush=True,
+    )
 
     # TODO(20): @krevetka-is-afk Если доступность погоды подтверждена в TODO(02), сравни вариант
     # с температурой в t с вариантом без неё. Используй те же временные отрезки
