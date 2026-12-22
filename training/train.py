@@ -16,6 +16,7 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
+from training.baseline import predict_last_observation
 from training.features import build_features
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -75,7 +76,7 @@ def main() -> None:
     )
 
     validation_target = validation["target_zone_1_power"]
-    baseline_predictions = validation["zone_1_power"]
+    baseline_predictions = predict_last_observation(inputs.loc[validation.index])
     baseline_mae = mean_absolute_error(validation_target, baseline_predictions)
     print(f"MAE наивного прогноза на валидации: {baseline_mae:.4f}", flush=True)
 
