@@ -75,9 +75,6 @@ def main() -> None:
         flush=True,
     )
 
-    # TODO(21): @krevetka-is-afk Сверь окончательные поля запроса и смысл идентификаторов версий
-    # с автором API. Передай автору Dockerfile путь к модулю преобразователя.
-
     # TODO(22): @krevetka-is-afk Обучи выбранный Pipeline на всём train.csv.
 
     # TODO(23): @krevetka-is-afk Сохрани обученный Pipeline в artifacts/model.joblib.
