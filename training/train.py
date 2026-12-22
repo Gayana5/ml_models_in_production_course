@@ -3,6 +3,7 @@
 import json
 from hashlib import sha256
 from importlib.metadata import version
+from math import isfinite
 from pathlib import Path
 from platform import python_version
 from subprocess import check_output
@@ -96,6 +97,8 @@ def main() -> None:
 
     model.fit(inputs, target)
     print(f"Финальная модель обучена на {len(inputs)} парах из train.csv.", flush=True)
+    check_input = inputs.iloc[:1]
+    prediction_before = float(model.predict(check_input)[0])
 
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=MODEL_PATH.parent) as temp_dir:
@@ -139,8 +142,17 @@ def main() -> None:
         flush=True,
     )
 
-    # TODO(25): @krevetka-is-afk Загрузи сохранённый Pipeline и сравни его прогноз с прогнозом
-    # до сохранения на одинаковом допустимом входе.
+    loaded_model = joblib.load(MODEL_PATH)
+    prediction_after = float(loaded_model.predict(check_input)[0])
+    if not isfinite(prediction_before) or prediction_before != prediction_after:
+        raise RuntimeError(
+            f"Ожидался один и тот же конечный прогноз. "
+            f"До сохранения: {prediction_before!r}, после загрузки: {prediction_after!r}."
+        )
+    print(
+        f"Прогноз до сохранения и после загрузки совпал: {prediction_after!r}.",
+        flush=True,
+    )
 
     # TODO(26): @krevetka-is-afk Запиши команды подготовки данных и обучения для коллег.
     # Укажи, как проверить эквивалентность повторного обучения.
