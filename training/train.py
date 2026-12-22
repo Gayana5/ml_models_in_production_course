@@ -1,7 +1,11 @@
 """Обучение модели v1. Запуск из корня: python -m training.train."""
 
 import json
+from hashlib import sha256
+from importlib.metadata import version
 from pathlib import Path
+from platform import python_version
+from subprocess import check_output
 from tempfile import TemporaryDirectory
 
 import joblib
@@ -16,6 +20,7 @@ from training.features import build_features
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 MODEL_PATH = PROJECT_ROOT / "artifacts" / "model.joblib"
+BUILD_INFO_PATH = MODEL_PATH.with_name("build-info.json")
 # Последние шесть полных недель обучающего периода d1.
 VALIDATION_START = pd.Timestamp("2017-06-26")
 
@@ -36,6 +41,14 @@ def split_for_validation(train: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFram
 
 
 def main() -> None:
+    code_version = check_output(
+        ["git", "rev-parse", "HEAD"], cwd=PROJECT_ROOT, text=True
+    ).strip()
+    code_dirty = bool(
+        check_output(["git", "status", "--porcelain"], cwd=PROJECT_ROOT, text=True)
+    )
+    uv_lock_sha256 = sha256((PROJECT_ROOT / "uv.lock").read_bytes()).hexdigest()
+
     manifest = json.loads((PROCESSED_DIR / "manifest.json").read_text(encoding="utf-8"))
     train = pd.read_csv(PROCESSED_DIR / "train.csv")
     expected_pairs = manifest["splits"]["train"]["pairs"]
@@ -65,10 +78,12 @@ def main() -> None:
     baseline_mae = mean_absolute_error(validation_target, baseline_predictions)
     print(f"MAE наивного прогноза на валидации: {baseline_mae:.4f}", flush=True)
 
+    scaler = StandardScaler()
+    ridge = Ridge(alpha=1.0)
     model = make_pipeline(
         FunctionTransformer(build_features),
-        StandardScaler(),
-        Ridge(alpha=1.0),
+        scaler,
+        ridge,
     )
     model.fit(inputs.loc[fit.index], target.loc[fit.index])
     ridge_predictions = model.predict(inputs.loc[validation.index])
@@ -85,13 +100,44 @@ def main() -> None:
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=MODEL_PATH.parent) as temp_dir:
         temp_model = Path(temp_dir) / MODEL_PATH.name
+        temp_build_info = Path(temp_dir) / BUILD_INFO_PATH.name
         joblib.dump(model, temp_model)
+        build_info = {
+            "model_version": "v1",
+            "code_version": code_version,
+            "code_dirty": code_dirty,
+            "data_version": manifest["data_version"],
+            "model_sha256": sha256(temp_model.read_bytes()).hexdigest(),
+            "uv_lock_sha256": uv_lock_sha256,
+            "python_version": python_version(),
+            "library_versions": {
+                name: version(name)
+                for name in (
+                    "joblib",
+                    "narwhals",
+                    "numpy",
+                    "pandas",
+                    "scikit-learn",
+                    "scipy",
+                    "threadpoolctl",
+                )
+            },
+            "training_params": {
+                "ridge": ridge.get_params(),
+                "standard_scaler": scaler.get_params(),
+            },
+            "train_pairs": len(inputs),
+        }
+        temp_build_info.write_text(
+            json.dumps(build_info, indent=2) + "\n", encoding="utf-8"
+        )
         temp_model.replace(MODEL_PATH)
+        temp_build_info.replace(BUILD_INFO_PATH)
     print(f"Модель сохранена в {MODEL_PATH.relative_to(PROJECT_ROOT)}.", flush=True)
-
-    # TODO(24): @krevetka-is-afk Сохрани artifacts/build-info.json с model_version, code_version,
-    # data_version, SHA-256 модели и uv.lock, версиями Python и библиотек,
-    # параметрами и размером обучающей выборки.
+    print(
+        f"Метаданные сохранены в {BUILD_INFO_PATH.relative_to(PROJECT_ROOT)}.",
+        flush=True,
+    )
 
     # TODO(25): @krevetka-is-afk Загрузи сохранённый Pipeline и сравни его прогноз с прогнозом
     # до сохранения на одинаковом допустимом входе.
