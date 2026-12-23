@@ -1,0 +1,54 @@
+{
+  "started_utc": "2026-12-23T08:39:52.612272+00:00",
+  "run_id": "5f7a6073",
+  "port": 18085,
+  "service": {
+    "model_version": "v1",
+    "code_version": "0148380f8c618848a8c88e060d4d6e0b2a8ec6d3",
+    "data_version": "d1",
+    "model_sha256": "15bb45ac5783a1c38522fd9518ec914c762877360c380b5381d8339ec381b4aa",
+    "matched": 20,
+    "max_abs_error": 1.8189894035458565e-11
+  },
+  "warmup_seconds": 15,
+  "duration_seconds": 60,
+  "timeout_seconds": 1.0,
+  "levels": [
+    {
+      "planned_rps": 5,
+      "actual_rps": 5.0,
+      "sent": 300,
+      "missed": 0,
+      "success": 300,
+      "errors": {},
+      "error_rate": 0.0,
+      "p50_ms": 15.784699993673712,
+      "p95_ms": 28.505399997811764,
+      "budget": "passed"
+    },
+    {
+      "planned_rps": 20,
+      "actual_rps": 20.0,
+      "sent": 1200,
+      "missed": 0,
+      "success": 1200,
+      "errors": {},
+      "error_rate": 0.0,
+      "p50_ms": 18.276699993293732,
+      "p95_ms": 27.921399974729866,
+      "budget": "passed"
+    },
+    {
+      "planned_rps": 40,
+      "actual_rps": 40.0,
+      "sent": 2400,
+      "missed": 0,
+      "success": 2400,
+      "errors": {},
+      "error_rate": 0.0,
+      "p50_ms": 15.767800039611757,
+      "p95_ms": 28.510200034361333,
+      "budget": "passed"
+    }
+  ]
+}

@@ -1,6 +1,86 @@
 # Сценарии HTTP-тестов для Z04
 
-Ожидания взяты из [проекта HTTP-контракта Z04](http-contract.md#реакции-api-для-z04). Столбец «Текущий API» отражает
+## Проверка после доработки API
+
+22 декабря 2026 года, локальный Uvicorn. Ветка `feature/z04-http-validation` от `75e2e9d`,
+Git-идентификатор файла `service/http_service.py` — `d801f3a17426401db393ddd393deaac431ea19e6`.
+[Команды запуска](../README.md#проверка-входа-и-отказов-z04).
+
+| Проверка | Результат |
+| --- | --- |
+| [Тесты API](../tests/test_z04_http.py) с подставной моделью | 36 из 36 сценариев прошли. Проверены HTTP-ответы, вызовы модели и соответствие журналу. |
+| [Контрольные файлы](../tests/test_golden_fixtures.py) | Обе проверки прошли. |
+| Запросы из `golden/inputs.jsonl` к локальному Ridge | 20 из 20 прогнозов совпали с `golden/expected.jsonl` при допуске `1e-6`. Максимальная абсолютная разница — `1.82e-11`. |
+
+Ridge `v1` воспроизведён на данных `d1` из редакции `0148380`. Ответ возвращает
+`code_version` из метаданных обучения. SHA-256 локальной модели —
+`15bb45ac5783a1c38522fd9518ec914c762877360c380b5381d8339ec381b4aa`.
+### Проверка в Docker
+
+Внутри контейнера отдельно запущен [набор Z04](../tests/test_z04_http.py) с подставной
+моделью на свободном порту. Прошли все 36 сценариев, включая сбои 500 и 503.
+Для повторения в PowerShell до остановки контейнера выполните:
+
+```powershell
+$tests = Get-Content tests/test_z04_http.py -Raw
+$tests + "`nimport unittest`nunittest.main(verbosity=2)" | docker exec -i tetouan-z05 /app/.venv/bin/python -B -
+```
+
+В [контейнере Z05](z05-load-test.md#прогон-в-docker) сверены ответы и записи stdout
+для девяти запросов к Ridge. Один корректный запрос вернул 200. Пропущенная нагрузка,
+значения `-1`, `"32000"`, `true`, `null`, `Infinity`, `NaN` и время без ведущих
+нулей дали 422. В каждом случае нашлась одна запись с соответствующим идентификатором
+и статусом. Для отказов прогноз отсутствовал и в ответе, и в журнале.
+
+Примеры из контейнера. В каждом блоке идут запрос, ответ и запись приложения.
+
+```jsonl
+{"observed_at":"2017-01-03T12:00:00","zone_1_power":32000.0,"request_id":"z05-example"}
+{"request_id":"z05-example","prediction":32011.23428085205,"model_version":"v1","code_version":"0148380f8c618848a8c88e060d4d6e0b2a8ec6d3","data_version":"d1","fallback_used":false}
+{"timestamp":"2026-12-23T08:57:49.612019+00:00","request_id":"z05-example","model_version":"v1","code_version":"0148380f8c618848a8c88e060d4d6e0b2a8ec6d3","data_version":"d1","http_status":200,"prediction":32011.23428085205,"fallback_used":false}
+```
+
+```jsonl
+{"request_id":"z05-missing","observed_at":"2017-01-03T12:00:00"}
+{"request_id":"z05-missing","detail":"body.zone_1_power: Field required"}
+{"timestamp":"2026-12-23T08:57:49.615782+00:00","request_id":"z05-missing","model_version":"v1","code_version":"0148380f8c618848a8c88e060d4d6e0b2a8ec6d3","data_version":"d1","http_status":422,"detail":"body.zone_1_power: Field required"}
+```
+
+### Примеры с локальным Ridge
+
+В каждом блоке строки идут в порядке запроса, ответа и записи stdout.
+
+HTTP 200, первый контрольный вход:
+
+```jsonl
+{"request_id":"golden-001","observed_at":"2017-01-01T00:00:00","zone_1_power":23000.0}
+{"request_id":"golden-001","prediction":22994.703066858994,"model_version":"v1","code_version":"0148380f8c618848a8c88e060d4d6e0b2a8ec6d3","data_version":"d1","fallback_used":false}
+{"timestamp":"2026-12-23T08:28:08.580726+00:00","request_id":"golden-001","model_version":"v1","code_version":"0148380f8c618848a8c88e060d4d6e0b2a8ec6d3","data_version":"d1","http_status":200,"prediction":22994.703066858994,"fallback_used":false}
+```
+
+HTTP 422, пропущена нагрузка:
+
+```jsonl
+{"request_id":"z04-reject-001","observed_at":"2017-01-03T12:00:00"}
+{"request_id":"z04-reject-001","detail":"body.zone_1_power: Field required"}
+{"timestamp":"2026-12-23T08:28:08.846574+00:00","request_id":"z04-reject-001","model_version":"v1","code_version":"0148380f8c618848a8c88e060d4d6e0b2a8ec6d3","data_version":"d1","http_status":422,"detail":"body.zone_1_power: Field required"}
+```
+
+### Сбои с подставной моделью
+
+Оба сценария используют базовый запрос из таблицы ниже. Сначала показаны ответ и журнал
+при исключении модели (500), затем при отключённой готовности (503).
+
+```jsonl
+{"request_id":"z04-case","detail":"model prediction failed"}
+{"timestamp":"2026-12-23T08:29:57.279223+00:00","request_id":"z04-case","model_version":"v1","code_version":"test","data_version":"d1","http_status":500,"detail":"model prediction failed"}
+{"request_id":"z04-case","detail":"model unavailable"}
+{"timestamp":"2026-12-23T08:29:57.326050+00:00","request_id":"z04-case","model_version":"v1","code_version":"test","data_version":"d1","http_status":503,"detail":"model unavailable"}
+```
+
+## Исходные сценарии и результаты до доработки
+
+Ожидания взяты из [HTTP-контракта Z04](http-contract.md#реакции-api-для-z04). Столбец «До доработки» отражает
 [локальный прогон 36 запросов](#результаты-повторного-прогона) с подставной моделью. Модель возвращала `32100.0`,
 кроме отдельно указанных сценариев. Совпадение прогнозов сохранённого Ridge с golden-эталоном проверено отдельно.
 
@@ -14,7 +94,7 @@
 «Проходит» означает, что весь сценарий соответствует контракту. «Частично» означает, что статус, причина и отсутствие
 прогноза совпали с ожиданием, а `request_id` в ответе и структурированная запись об отказе пока отсутствуют.
 
-| Вход или условие | Ожидаемый HTTP | Ожидаемая причина или результат | Поле `prediction` | Текущий API |
+| Вход или условие | Ожидаемый HTTP | Ожидаемая причина или результат | Поле `prediction` | До доработки |
 | --- | --- | --- | --- | --- |
 | Базовый запрос | 200 | Обычный прогноз, исходный `request_id` | Есть | Проходит |
 | `zone_1_power` равен `0`, `5000` или `60000` | 200 | Ноль и конечная неотрицательная нагрузка вне диапазона обучения допустимы | Есть | Проходит |
@@ -42,6 +122,17 @@
 результата. У отказа проверьте смысл `detail`, отсутствие поля `prediction` и совпадение идентификатора с записью об
 ошибке в stdout. При допустимом входном `request_id` он должен сохраниться, иначе сервис создаёт свой. Для `422`
 дополнительно проверьте имя поля в `detail` и убедитесь, что вызовов модели не было.
+
+## Передача в ветку z04
+
+Для интеграции готовы [допустимые значения](model-inputs.md#допустимые-значения-для-z04),
+[проект контракта](http-contract.md#реакции-api-для-z04), сценарии выше и оба golden-файла. Проверку формата,
+допустимых значений, уникальности идентификаторов и соответствия эталонных прогнозов можно запустить без модели
+и HTTP-сервиса:
+
+```bash
+uv run --locked --no-sync python -B -m unittest discover -s tests -p test_golden_fixtures.py -v
+```
 
 ## Результаты повторного прогона
 
