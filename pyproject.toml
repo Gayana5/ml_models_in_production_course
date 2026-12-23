@@ -7,7 +7,16 @@ authors = [
     { name = "Rastvorov Sergei", email = "144595454+krevetka-is-afk@users.noreply.github.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "fastapi>=0.166.0",
+    "joblib>=1.6.0",
+    "pandas>=3.1.2",
+    "pandas-stubs~=3.1.2",
+    "pydantic>=2.14.4",
+    "scikit-learn==1.10.0",
+    "ucimlrepo>=0.0.7",
+    "uvicorn>=0.56.0",
+]
 
 [tool.uv]
 package = false

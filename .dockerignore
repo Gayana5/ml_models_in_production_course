@@ -1,0 +1,19 @@
+# Only runtime inputs belong in the build context.
+**
+!pyproject.toml
+!uv.lock
+!.python-version
+!service/
+service/**
+!service/*.py
+!training/
+training/**
+!training/__init__.py
+!training/features.py
+!golden/
+golden/**
+!golden/manifest.json
+!golden/v1/
+golden/v1/**
+!golden/v1/model.joblib
+!golden/v1/build-info.json
