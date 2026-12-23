@@ -1,0 +1,32 @@
+{
+  "started_utc": "2026-12-23T10:35:05.642380+00:00",
+  "run_id": "bf5affe2",
+  "port": 8084,
+  "service": {
+    "model_version": "v1",
+    "code_version": "c73d9a097ace599e91f970c2ef583e619de12d6e",
+    "data_version": "d1",
+    "model_sha256": "f180a1557a65687a0ea06db21939ced183240f54bc36d4a55b62e3e685927650",
+    "matched": 20,
+    "max_abs_error": 0.0
+  },
+  "warmup_seconds": 15,
+  "duration_seconds": 60,
+  "timeout_seconds": 1.0,
+  "levels": [
+    {
+      "planned_rps": 40,
+      "actual_rps": 39.916666666666664,
+      "sent": 2395,
+      "missed": 5,
+      "success": 2251,
+      "errors": {
+        "timeout": 144
+      },
+      "error_rate": 0.06012526096033403,
+      "p50_ms": 10.226625017821789,
+      "p95_ms": 379.07337499200366,
+      "budget": "unconfirmed"
+    }
+  ]
+}
