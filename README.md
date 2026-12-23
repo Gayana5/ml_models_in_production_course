@@ -24,6 +24,48 @@ uv run --locked pre-commit install
 
 `pre-commit install` подключает проверки перед коммитом. Эту команду выполняют один раз в каждом клоне.
 
+## Запуск API в Docker
+
+Команды для Bash или Zsh выполняются из корня проекта. Понадобится Docker с BuildKit.
+Если у вас уже есть доверенные `artifacts/model.joblib` и `artifacts/build-info.json` одной сборки,
+пропустите обучение. Для локальной проверки выполните подготовку данных и обучение один раз.
+
+```bash
+uv sync --locked
+uv run --locked python -m data.prepare
+uv run --locked python -m training.train
+```
+
+Сборка сверяет SHA-256 модели и `uv.lock` с `build-info.json`. Для подтверждения именно исходной версии
+v1 дополнительно выполните [проверку эталона](golden/README.md) командой
+`uv run --locked python -m scripts.verify_golden`. При её ошибке используйте образ только для локальной диагностики.
+
+```bash
+docker build --build-arg VCS_REF="$(git rev-parse HEAD)" -t tetouan:local .
+docker run -d --name tetouan-local --cpus=1 --memory=1g --read-only \
+  -p 127.0.0.1:18000:8000 tetouan:local
+```
+
+Контейнер запускает один процесс Uvicorn без прав root. Модель и предобработка входят в образ.
+Данные и GPU для запуска не нужны. Дождитесь готовности и отправьте первый контрольный запрос.
+
+```bash
+curl -fsS --retry 60 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:18000/ready
+curl -fsS http://127.0.0.1:18000/health
+head -n 1 golden/inputs.jsonl | curl -fsS -H 'Content-Type: application/json' \
+  --data-binary @- http://127.0.0.1:18000/predict
+docker logs tetouan-local
+```
+
+В ответе готовности ожидается `"model_loaded":true`. Сопоставьте ответ и запись журнала по
+`request_id` со значением `golden-001`. Поле `code_version` относится к обучению модели.
+Ревизия сборки сервиса хранится отдельно в метке образа. После проверки удалите контейнер.
+
+```bash
+docker image inspect tetouan:local --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
+docker rm -f tetouan-local
+```
+
 ## Проверки кода
 
 | Команда | Что проверяет |
