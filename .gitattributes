@@ -1,2 +1,4 @@
 golden/*.jsonl text eol=lf
 uv.lock text eol=lf
+golden/v1/model.joblib binary
+golden/v1/build-info.json text eol=lf

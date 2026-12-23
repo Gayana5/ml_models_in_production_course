@@ -3,6 +3,25 @@
 Командный проект по курсу «Запуск ML моделей в промышленной среде», тема № 9. [Описание датасета UCI](https://archive.ics.uci.edu/dataset/849/power%2Bconsumption%2Bof%2Btetouan%2Bcity)
 Модель прогнозирует потребление электроэнергии в зоне № 1 Тетуана на 10 минут вперёд по времени и значению последнего измерения.
 
+## Быстрая проверка v1 из чистого клона
+
+Откройте ветку с этим README. Для проверки нужны Git, uv, Docker с BuildKit и Bash или Zsh.
+Выполните из корня свежего клона. Установка зависимостей при первом запуске требует сети.
+Набор данных и повторное обучение для проверки API не нужны.
+
+```bash
+uv sync --locked
+mkdir -p artifacts
+cp -n golden/v1/model.joblib golden/v1/build-info.json artifacts/
+uv run --locked python -m scripts.verify_golden &&
+  docker build --build-arg VCS_REF="$(git rev-parse HEAD)" -t tetouan:v1 . &&
+  uv run --locked python -m scripts.check_http_golden --image tetouan:v1
+```
+
+Ожидается `Совпало 20/20` и код выхода 0. [Фактический прогон и журнал](experiments/reports/docker-golden.md).
+Команда `cp -n` сохраняет существующие файлы. Если в `artifacts/` уже другая модель, откройте
+чистый клон или отдельное рабочее дерево. Загружайте joblib только из доверенной копии проекта.
+
 ## Документация проекта
 
 - [Подготовка данных, обучение и проверка воспроизводимости](data/README.md)
@@ -27,8 +46,11 @@ uv run --locked pre-commit install
 ## Запуск API в Docker
 
 Команды для Bash или Zsh выполняются из корня проекта. Понадобится Docker с BuildKit.
-Если у вас уже есть доверенные `artifacts/model.joblib` и `artifacts/build-info.json` одной сборки,
-пропустите обучение. Для локальной проверки выполните подготовку данных и обучение один раз.
+После быстрой проверки выше образ `tetouan:v1` готов. Для ручного запуска используйте его
+вместо `tetouan:local` в команде `docker run` ниже.
+
+Для **отдельной проверки обучения** используйте другой клон. Следующие команды скачивают данные
+и перезаписывают рабочие файлы в `artifacts/`. Копия в `golden/v1/` останется неизменной.
 
 ```bash
 uv sync --locked

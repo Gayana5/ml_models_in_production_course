@@ -13,9 +13,13 @@ uv run --locked python -m scripts.verify_golden --fixtures-only
 uv run --locked python -m unittest discover -s tests -p 'test_golden*.py' -v
 ```
 
-Для полной проверки положите доверенные `model.joblib` и `build-info.json` исходной сборки в каталог `artifacts/`.
+В [v1/](v1/) хранится исходный Pipeline вместе с метаданными (около 2,8 КБ). Используйте доверенный
+клон и проверьте контрольные суммы до загрузки joblib. Если рабочая папка содержит другую сборку,
+выполните команды в отдельном чистом клоне.
 
 ```bash
+mkdir -p artifacts
+cp -n golden/v1/model.joblib golden/v1/build-info.json artifacts/
 uv run --locked python -m scripts.verify_golden
 ```
 
