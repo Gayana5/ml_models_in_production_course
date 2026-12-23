@@ -5,21 +5,29 @@
 
 ## Быстрая проверка v1 из чистого клона
 
-Откройте ветку с этим README. Для проверки нужны Git, uv, Docker с BuildKit и Bash или Zsh.
-Выполните из корня свежего клона. Установка зависимостей при первом запуске требует сети.
+Для проверки нужны Git, uv, Docker с BuildKit и Bash или Zsh. При первом запуске нужен доступ к сети.
+Клонируйте интеграционную ветку. Если опубликован сдаваемый тег `z5`, укажите его в `--branch`.
+Если у вас уже есть чистый клон нужной версии, начните со второго блока в корне репозитория.
+
+```bash
+git clone --branch feature/docker-golden https://github.com/Gayana5/ml_models_in_production_course.git tetouan-ml &&
+  cd tetouan-ml
+```
+
 Набор данных и повторное обучение для проверки API не нужны.
 
 ```bash
-uv sync --locked
-mkdir -p artifacts
-cp -n golden/v1/model.joblib golden/v1/build-info.json artifacts/
-uv run --locked python -m scripts.verify_golden &&
+uv sync --locked &&
+  mkdir -p artifacts &&
+  { test -e artifacts/model.joblib || cp golden/v1/model.joblib artifacts/; } &&
+  { test -e artifacts/build-info.json || cp golden/v1/build-info.json artifacts/; } &&
+  uv run --locked python -m scripts.verify_golden &&
   docker build --build-arg VCS_REF="$(git rev-parse HEAD)" -t tetouan:v1 . &&
   uv run --locked python -m scripts.check_http_golden --image tetouan:v1
 ```
 
 Ожидается `Совпало 20/20` и код выхода 0. [Фактический прогон и журнал](experiments/reports/docker-golden.md).
-Команда `cp -n` сохраняет существующие файлы. Если в `artifacts/` уже другая модель, откройте
+Блок копирует только отсутствующие файлы. Если в `artifacts/` уже другая модель, откройте
 чистый клон или отдельное рабочее дерево. Загружайте joblib только из доверенной копии проекта.
 
 ## Документация проекта

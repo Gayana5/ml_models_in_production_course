@@ -101,7 +101,14 @@ PY
 
 ## 6. Выполните независимую приёмку Z03
 
-Приёмка проверяет именно исходный SHA-256. Для повтора возьмите [модель из Git](../golden/README.md) в чистом клоне и выполните шаг 2 без шагов 3–5. Результат локального обучения может отличаться побитово.
+Приёмка проверяет исходный SHA-256. Откройте отдельный чистый клон, выполните шаги 1 и 2 и скопируйте [исходную модель](../golden/README.md) вместе с метаданными. Результат шагов 3–5 может отличаться побитово.
+
+```bash
+mkdir -p artifacts &&
+  { test -e artifacts/model.joblib || cp golden/v1/model.joblib artifacts/; } &&
+  { test -e artifacts/build-info.json || cp golden/v1/build-info.json artifacts/; } &&
+  uv run --locked python -m scripts.verify_golden
+```
 
 Первый прогон выполняйте после фиксации [критериев приёмки](../docs/z03-acceptance.md) в Git. Для запуска нужны
 `data/processed/holdout.csv`, `data/processed/manifest.json`, `artifacts/model.joblib` и `artifacts/build-info.json`.

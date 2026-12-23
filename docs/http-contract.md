@@ -4,14 +4,18 @@
 
 ## Запуск
 
-Для проверок Z02–Z05 используйте [единый Docker-образ](../README.md#запуск-api-в-docker). Для локальной отладки с [исходной моделью](../golden/README.md) выполните из корня проекта
+Для проверок Z02–Z05 используйте [единый Docker-образ](../README.md#запуск-api-в-docker). Для локальной отладки выполните эти команды из корня чистого клона. Они установят зависимости, скопируют [исходную модель](../golden/README.md) вместе с метаданными и проверят их перед запуском. Если в `artifacts/` уже есть другой комплект, используйте отдельный клон.
 
-```powershell
-uv sync --locked
-uv run --locked uvicorn service.http_service:app --host 0.0.0.0 --port 8000
+```bash
+uv sync --locked &&
+  mkdir -p artifacts &&
+  { test -e artifacts/model.joblib || cp golden/v1/model.joblib artifacts/; } &&
+  { test -e artifacts/build-info.json || cp golden/v1/build-info.json artifacts/; } &&
+  uv run --locked python -m scripts.verify_golden &&
+  uv run --locked uvicorn service.http_service:app --host 127.0.0.1 --port 8000
 ```
 
-При старте сервис загружает конвейер из `artifacts/model.joblib`. Модуль пользовательского преобразователя из ветки обучения должен быть доступен под тем же именем, что при сохранении. Файл `artifacts/build-info.json` содержит непустые строки `model_version` (версия артефакта), `code_version` (редакция кода обучения) и `data_version` (версия данных обучения). Коммит сервиса указан в метке Docker `org.opencontainers.image.revision`. Пути можно задать переменными окружения MODEL_PATH и BUILD_INFO_PATH. При отсутствии модели или обязательных версий запуск завершается ошибкой.
+При старте сервис загружает конвейер из `artifacts/model.joblib`. Перед первым запросом дождитесь сообщения `Application startup complete`. Модуль пользовательского преобразователя из ветки обучения должен быть доступен под тем же именем, что при сохранении. Файл `artifacts/build-info.json` содержит непустые строки `model_version` (версия артефакта), `code_version` (редакция кода обучения) и `data_version` (версия данных обучения). Коммит сервиса указан в метке Docker `org.opencontainers.image.revision`. Пути можно задать переменными окружения MODEL_PATH и BUILD_INFO_PATH. При отсутствии модели или обязательных версий запуск завершается ошибкой.
 
 ## Один запрос от начала до конца
 
