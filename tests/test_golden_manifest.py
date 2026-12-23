@@ -50,6 +50,17 @@ class GoldenManifestTests(unittest.TestCase):
         self.assertEqual(manifest["count"], 20)
         self.assertEqual(manifest["abs_tol"], 1e-6)
 
+    def test_training_and_runtime_locks_are_independent(self):
+        self.info["uv_lock_sha256"] = "a" * 64
+        self.manifest["uv_lock_sha256"] = self.info["uv_lock_sha256"]
+        self.write_info()
+        self.write_manifest()
+        self.assertEqual(verify_bundle(self.root), self.manifest)
+        self.manifest["runtime_lock_sha256"] = "b" * 64
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, "uv.lock"):
+            verify_bundle(self.root)
+
     def test_matching_bundle(self):
         self.assertEqual(verify_bundle(self.root), self.manifest)
 

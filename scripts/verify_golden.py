@@ -80,7 +80,11 @@ def verify_fixtures(root: Path) -> dict:
     for field in ("model_version", "data_version"):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
             raise ValueError(f"manifest.json: неверное поле {field}")
-    for field, length in (("code_version", 40), ("model_sha256", 64)):
+    for field, length in (
+        ("code_version", 40),
+        ("model_sha256", 64),
+        ("uv_lock_sha256", 64),
+    ):
         value = manifest.get(field)
         if (
             not isinstance(value, str)
@@ -93,7 +97,7 @@ def verify_fixtures(root: Path) -> dict:
     count = manifest.get("count")
     if type(count) is not int or count < 20:
         raise ValueError("manifest.json: требуется минимум 20 примеров")
-    _check_hash(root / "uv.lock", manifest.get("uv_lock_sha256", ""))
+    _check_hash(root / "uv.lock", manifest.get("runtime_lock_sha256", ""))
     ids = {}
     for kind in ("inputs", "expected"):
         path = golden / f"{kind}.jsonl"

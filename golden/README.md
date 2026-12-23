@@ -25,7 +25,9 @@ uv run --locked python -m scripts.verify_golden
 
 ## Происхождение версий
 
-- Версии модели и данных, SHA-256 модели и `uv.lock` взяты из [протокола Z03](../experiments/reports/z03-holdout.md).
+- Версии модели и данных, SHA-256 модели и `runtime_lock_sha256` для окружения сервиса взяты из [протокола Z03](../experiments/reports/z03-holdout.md).
+- `uv_lock_sha256` из метаданных обучения совпадает с `git show c73d9a0:uv.lock | shasum -a 256`.
+  В окружении сервиса добавлены FastAPI и Uvicorn. Обе контрольные суммы проверяются отдельно.
 - `code_version` — SHA кода обучения исходного артефакта из [ответа API](../docs/z04-http-tests.md).
   Для него в Z03 указан `code_dirty=true`. Эта метка сама по себе не подтверждает идентичность модели.
   SHA сборки сервиса фиксируется отдельно.

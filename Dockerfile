@@ -13,16 +13,24 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
 
 COPY --chmod=0444 artifacts/model.joblib artifacts/build-info.json ./artifacts/
 # Check the local bundle before deserialization. Release identity is checked separately.
-RUN python - <<'PY'
+RUN --mount=type=bind,source=golden/manifest.json,target=/tmp/manifest.json python - <<'PY'
 import hashlib
 import json
 from pathlib import Path
 
 info = json.loads(Path("artifacts/build-info.json").read_text())
-for path, key in [("artifacts/model.joblib", "model_sha256"), ("uv.lock", "uv_lock_sha256")]:
-    with open(path, "rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != info[key]:
-            raise SystemExit(f"{path}: SHA-256 mismatch with build-info.json")
+reference = json.loads(Path("/tmp/manifest.json").read_text())
+with open("artifacts/model.joblib", "rb") as f:
+    model_hash = hashlib.file_digest(f, "sha256").hexdigest()
+if model_hash != info["model_sha256"]:
+    raise SystemExit("artifacts/model.joblib: SHA-256 mismatch with build-info.json")
+# The original model predates the addition of API dependencies.
+runtime_hash = hashlib.sha256(Path("uv.lock").read_bytes()).hexdigest()
+if runtime_hash != reference["runtime_lock_sha256"]:
+    raise SystemExit("uv.lock: runtime checksum mismatch")
+training_hash = reference["uv_lock_sha256"] if model_hash == reference["model_sha256"] else runtime_hash
+if info["uv_lock_sha256"] != training_hash:
+    raise SystemExit("build-info.json: training lock checksum mismatch")
 PY
 
 # joblib resolves the saved FunctionTransformer by this module path.

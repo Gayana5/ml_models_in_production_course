@@ -36,7 +36,7 @@ uv run --locked python -m data.prepare
 uv run --locked python -m training.train
 ```
 
-Сборка сверяет SHA-256 модели и `uv.lock` с `build-info.json`. Для подтверждения именно исходной версии
+Сборка сверяет SHA-256 модели с метаданными и отдельно проверяет версии `uv.lock` обучения и сервиса. Для подтверждения именно исходной версии
 v1 дополнительно выполните [проверку эталона](golden/README.md) командой
 `uv run --locked python -m scripts.verify_golden`. При её ошибке используйте образ только для локальной диагностики.
 

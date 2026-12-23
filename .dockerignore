@@ -14,3 +14,6 @@ training/**
 artifacts/**
 !artifacts/model.joblib
 !artifacts/build-info.json
+!golden/
+golden/**
+!golden/manifest.json
