@@ -41,6 +41,6 @@ ARG VCS_REF=unknown
 LABEL org.opencontainers.image.revision=$VCS_REF
 USER 10001:10001
 EXPOSE 8000
-HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=3s --start-period=120s --retries=3 \
     CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=2).close()"]
 CMD ["uvicorn", "service.http_service:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

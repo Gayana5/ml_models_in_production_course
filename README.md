@@ -72,7 +72,7 @@ docker run -d --name tetouan-local --cpus=1 --memory=1g --read-only \
 Данные и GPU для запуска не нужны. Дождитесь готовности и отправьте первый контрольный запрос.
 
 ```bash
-curl -fsS --retry 60 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:18000/ready
+curl -fsS --retry 120 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:18000/ready
 curl -fsS http://127.0.0.1:18000/health
 head -n 1 golden/inputs.jsonl | curl -fsS -H 'Content-Type: application/json' \
   --data-binary @- http://127.0.0.1:18000/predict
