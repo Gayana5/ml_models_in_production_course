@@ -11,8 +11,8 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --python /usr/local/bin/python --link-mode=copy
 
-COPY --chmod=0444 artifacts/model.joblib artifacts/build-info.json ./artifacts/
-# Check the local bundle before deserialization. Release identity is checked separately.
+COPY --chmod=0444 golden/v1/model.joblib golden/v1/build-info.json ./artifacts/
+# Only the frozen Z03 bundle is eligible for this image.
 RUN --mount=type=bind,source=golden/manifest.json,target=/tmp/manifest.json python - <<'PY'
 import hashlib
 import json
@@ -22,15 +22,17 @@ info = json.loads(Path("artifacts/build-info.json").read_text())
 reference = json.loads(Path("/tmp/manifest.json").read_text())
 with open("artifacts/model.joblib", "rb") as f:
     model_hash = hashlib.file_digest(f, "sha256").hexdigest()
+if model_hash != reference["model_sha256"]:
+    raise SystemExit("model.joblib: unexpected Z03 artifact")
 if model_hash != info["model_sha256"]:
     raise SystemExit("artifacts/model.joblib: SHA-256 mismatch with build-info.json")
 # The original model predates the addition of API dependencies.
 runtime_hash = hashlib.sha256(Path("uv.lock").read_bytes()).hexdigest()
 if runtime_hash != reference["runtime_lock_sha256"]:
     raise SystemExit("uv.lock: runtime checksum mismatch")
-training_hash = reference["uv_lock_sha256"] if model_hash == reference["model_sha256"] else runtime_hash
-if info["uv_lock_sha256"] != training_hash:
-    raise SystemExit("build-info.json: training lock checksum mismatch")
+for key in ("uv_lock_sha256", "code_version", "model_version", "data_version"):
+    if info[key] != reference[key]:
+        raise SystemExit(f"build-info.json: unexpected {key}")
 PY
 
 # joblib resolves the saved FunctionTransformer by this module path.

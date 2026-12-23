@@ -10,10 +10,10 @@ service/**
 training/**
 !training/__init__.py
 !training/features.py
-!artifacts/
-artifacts/**
-!artifacts/model.joblib
-!artifacts/build-info.json
 !golden/
 golden/**
 !golden/manifest.json
+!golden/v1/
+golden/v1/**
+!golden/v1/model.joblib
+!golden/v1/build-info.json

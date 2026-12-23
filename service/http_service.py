@@ -13,7 +13,8 @@ from typing import Any
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -25,7 +26,12 @@ class PredictRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     observed_at: str = Field(description="Last observation timestamp without timezone")
-    zone_1_power: float = Field(description="Zone 1 power consumption at observed_at")
+    zone_1_power: float = Field(
+        strict=True,
+        ge=0,
+        allow_inf_nan=False,
+        description="Zone 1 power consumption at observed_at",
+    )
     request_id: str | None = Field(default=None, min_length=1, max_length=128)
 
     @field_validator("observed_at")
@@ -33,6 +39,8 @@ class PredictRequest(BaseModel):
     def validate_observed_at(cls, value: str) -> str:
         try:
             parsed = datetime.strptime(value, "%Y-%m-%dT%H:%M:%S")
+            if parsed.isoformat() != value:
+                raise ValueError
         except ValueError as exc:
             raise ValueError(
                 "observed_at must use YYYY-MM-DDTHH:MM:SS without a timezone"
@@ -40,13 +48,6 @@ class PredictRequest(BaseModel):
 
         if parsed.second != 0 or parsed.minute % 10 != 0:
             raise ValueError("observed_at must lie on the 10-minute grid")
-        return value
-
-    @field_validator("zone_1_power")
-    @classmethod
-    def validate_zone_1_power(cls, value: float) -> float:
-        if not math.isfinite(value):
-            raise ValueError("zone_1_power must be finite")
         return value
 
 
@@ -57,6 +58,30 @@ class PredictResponse(BaseModel):
     code_version: str
     data_version: str
     fallback_used: bool = False
+
+
+class PredictionError(BaseModel):
+    request_id: str
+    detail: str
+
+
+def _log_prediction(
+    app: FastAPI, request_id: str, http_status: int, **result: Any
+) -> None:
+    record = {
+        "timestamp": datetime.now(UTC).isoformat(),
+        "request_id": request_id,
+        **getattr(app.state, "build_info", {}),
+        "http_status": http_status,
+        **result,
+    }
+    print(json.dumps(record, allow_nan=False), flush=True)
+
+
+def _reject(app: FastAPI, request_id: str, code: int, detail: str) -> JSONResponse:
+    _log_prediction(app, request_id, code, detail=detail)
+    error = PredictionError(request_id=request_id, detail=detail)
+    return JSONResponse(status_code=code, content=error.model_dump())
 
 
 def _read_build_info(path: Path) -> dict[str, Any]:
@@ -103,6 +128,25 @@ def create_app(
 
     app = FastAPI(title="Tetouan power consumption predictor", lifespan=lifespan)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        body = exc.body if isinstance(exc.body, dict) else {}
+        request_id = body.get("request_id")
+        errors = exc.errors()
+        if not request_id or any(
+            err["loc"] == ("body", "request_id") for err in errors
+        ):
+            request_id = uuid.uuid4().hex
+
+        # Не копируем input и ctx: там могут быть весь запрос, NaN или исключения.
+        reasons = []
+        for error in errors:
+            location = ".".join(map(str, error["loc"])) or "body"
+            reasons.append(f"{location}: {error['msg']}")
+        return _reject(request.app, request_id, 422, "; ".join(reasons))
+
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -116,15 +160,16 @@ def create_app(
             )
         return JSONResponse({"status": "ready", "model_loaded": True})
 
-    @app.post("/predict", response_model=PredictResponse)
-    async def predict(payload: PredictRequest) -> PredictResponse:
-        if not getattr(app.state, "ready", False):
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="model unavailable",
-            )
-
+    @app.post(
+        "/predict",
+        response_model=PredictResponse,
+        responses={code: {"model": PredictionError} for code in (422, 500, 503)},
+    )
+    async def predict(payload: PredictRequest) -> PredictResponse | JSONResponse:
         request_id = payload.request_id or uuid.uuid4().hex
+        if not getattr(app.state, "ready", False):
+            return _reject(app, request_id, 503, "model unavailable")
+
         features = pd.DataFrame(
             {
                 "observed_at": [payload.observed_at],
@@ -135,16 +180,13 @@ def create_app(
         try:
             raw_prediction = app.state.model.predict(features)
             prediction = float(raw_prediction[0])
-        except Exception as exc:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="model prediction failed",
-            ) from exc
+        # Любой сбой стороннего конвейера должен дать один и тот же безопасный ответ.
+        except Exception:  # noqa: BLE001
+            return _reject(app, request_id, 500, "model prediction failed")
 
         if not math.isfinite(prediction):
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="model returned a non-finite prediction",
+            return _reject(
+                app, request_id, 500, "model returned a non-finite prediction"
             )
 
         info = app.state.build_info
@@ -157,20 +199,8 @@ def create_app(
             fallback_used=False,
         )
 
-        print(
-            json.dumps(
-                {
-                    "timestamp": datetime.now(UTC).isoformat(),
-                    "request_id": request_id,
-                    "model_version": response.model_version,
-                    "code_version": response.code_version,
-                    "data_version": response.data_version,
-                    "http_status": status.HTTP_200_OK,
-                    "prediction": response.prediction,
-                },
-                ensure_ascii=False,
-            ),
-            flush=True,
+        _log_prediction(
+            app, request_id, 200, prediction=prediction, fallback_used=False
         )
         return response
 
