@@ -8,6 +8,36 @@
 - [Подготовка данных, обучение и проверка воспроизводимости](data/README.md)
 - [Постановка задачи и черновик входного контракта](docs/model-inputs.md)
 - [Запуск HTTP-сервиса и контракт API](docs/http-contract.md)
+- [Проверки Z04 и примеры журналов](docs/z04-http-tests.md)
+
+## Проверка входа и отказов Z04
+
+Из корня проекта выполните:
+
+```bash
+uv sync --locked
+uv run --locked python -m unittest discover -s tests -p test_z04_http.py -v
+uv run --locked python -m unittest discover -s tests -p test_golden_fixtures.py -v
+```
+
+Первая команда тестирования запускает Uvicorn на свободном локальном порту с подставной моделью.
+Десять тестовых методов охватывают 36 запросов, включая сбои модели. Вторая команда проверяет
+структуру контрольных входов и соответствие идентификаторов эталонным прогнозам.
+
+Для ручной проверки с Ridge подготовьте [модель и метаданные](data/README.md) и запустите API:
+
+```bash
+uv run --locked uvicorn service.http_service:app --host 127.0.0.1 --port 8084
+```
+
+В другом терминале PowerShell отправьте запрос без обязательной нагрузки:
+
+```powershell
+curl.exe -i -H 'Content-Type: application/json' --data-raw '{"request_id":"z04-reject-001","observed_at":"2017-01-03T12:00:00"}' http://127.0.0.1:8084/predict
+```
+
+Ожидается HTTP 422 с указанием `zone_1_power`. Найдите в stdout запись с тем же
+`request_id`. В ответе и журнале поле `prediction` отсутствует.
 
 ## Настройка среды разработки
 
