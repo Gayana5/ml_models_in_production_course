@@ -38,6 +38,7 @@ PY
 # joblib resolves the saved FunctionTransformer by this module path.
 COPY --chmod=0444 training/__init__.py training/features.py ./training/
 COPY --chmod=0444 service/*.py ./service/
+RUN chmod 0755 artifacts training service
 
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.revision=$VCS_REF
